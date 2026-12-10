@@ -1,8 +1,16 @@
 import { db } from './supabase';
 
-export const ANON_TTL = 60 * 60 * 1000; // 1 hour
-export const USER_MAX_TTL = 24 * 60 * 60 * 1000; // 1 day
-export const TTL_STEP = 60 * 60 * 1000; // logged-in users pick whole hours
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+export const ANON_TTL = HOUR;
+export const USER_DEFAULT_TTL = DAY;
+export const USER_MAX_TTL = 7 * DAY;
+/** Lifetimes a logged-in user can pick: every hour from ANON_TTL to 1 day, then every day to USER_MAX_TTL. */
+export const TTL_CHOICES: readonly number[] = [
+	...Array.from({ length: (DAY - ANON_TTL) / HOUR + 1 }, (_, i) => ANON_TTL + i * HOUR),
+	...Array.from({ length: (USER_MAX_TTL - DAY) / DAY }, (_, i) => DAY + (i + 1) * DAY)
+];
 export const ANON_MAX_BYTES = 100_000; // 100 KB
 export const USER_MAX_BYTES = 1_000_000; // 1 MB
 export const ANON_CLIPS_PER_HOUR = 5; // per client IP; also enforced by the clips_anon_limit trigger
@@ -29,14 +37,14 @@ export function generateCode(): string {
 }
 
 /**
- * Anonymous clips always get ANON_TTL. Logged-in users choose a whole number of hours from ANON_TTL
- * to USER_MAX_TTL (default USER_MAX_TTL); other values round down to a whole hour, then clamp.
+ * Anonymous clips always get ANON_TTL. Logged-in users pick a position in TTL_CHOICES (the slider's
+ * value, not milliseconds; default USER_DEFAULT_TTL); other values round down, then clamp.
  */
-export function resolveTtl(user: { id: string } | null, requestedMs?: number): number {
+export function resolveTtl(user: { id: string } | null, choice?: number): number {
 	if (!user) return ANON_TTL;
-	if (requestedMs === undefined || !Number.isFinite(requestedMs)) return USER_MAX_TTL;
-	const hours = Math.floor(requestedMs / TTL_STEP) * TTL_STEP;
-	return Math.min(USER_MAX_TTL, Math.max(ANON_TTL, hours));
+	if (choice === undefined || !Number.isFinite(choice)) return USER_DEFAULT_TTL;
+	const i = Math.min(TTL_CHOICES.length - 1, Math.max(0, Math.floor(choice)));
+	return TTL_CHOICES[i];
 }
 
 export function byteLength(text: string): number {

@@ -6,9 +6,10 @@ vi.mock('$env/dynamic/private', () => ({ env: {} }));
 import {
 	ANON_MAX_BYTES,
 	ANON_TTL,
+	TTL_CHOICES,
+	USER_DEFAULT_TTL,
 	USER_MAX_BYTES,
 	USER_MAX_TTL,
-	TTL_STEP,
 	byteLength,
 	generateCode,
 	hashIp,
@@ -45,36 +46,54 @@ describe('generateCode', () => {
 	});
 });
 
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+describe('TTL_CHOICES', () => {
+	it('goes hour by hour from 1h to 1d, then day by day to 7d', () => {
+		expect(TTL_CHOICES[0]).toBe(ANON_TTL);
+		expect(TTL_CHOICES.slice(0, 24)).toEqual(Array.from({ length: 24 }, (_, i) => (i + 1) * HOUR));
+		expect(TTL_CHOICES.slice(24)).toEqual([2, 3, 4, 5, 6, 7].map((d) => d * DAY));
+		expect(TTL_CHOICES.at(-1)).toBe(USER_MAX_TTL);
+		expect(USER_MAX_TTL).toBe(7 * DAY);
+	});
+
+	it('includes the 1d default', () => {
+		expect(USER_DEFAULT_TTL).toBe(DAY);
+		expect(TTL_CHOICES).toContain(USER_DEFAULT_TTL);
+	});
+});
+
 describe('resolveTtl', () => {
 	const user = { id: 'u1' };
+	const last = TTL_CHOICES.length - 1;
 
-	it('gives anonymous clips 1h even if 1d is requested', () => {
+	it('gives anonymous clips 1h whatever is requested', () => {
 		expect(resolveTtl(null)).toBe(ANON_TTL);
-		expect(resolveTtl(null, USER_MAX_TTL)).toBe(ANON_TTL);
+		expect(resolveTtl(null, last)).toBe(ANON_TTL);
 	});
 
 	it('defaults logged-in users to 1d', () => {
-		expect(resolveTtl(user)).toBe(USER_MAX_TTL);
-		expect(resolveTtl(user, NaN)).toBe(USER_MAX_TTL);
+		expect(resolveTtl(user)).toBe(USER_DEFAULT_TTL);
+		expect(resolveTtl(user, NaN)).toBe(USER_DEFAULT_TTL);
 	});
 
-	it('honours any whole number of hours from 1h to 1d', () => {
-		expect(resolveTtl(user, ANON_TTL)).toBe(ANON_TTL);
-		expect(resolveTtl(user, 6 * TTL_STEP)).toBe(6 * TTL_STEP);
-		expect(resolveTtl(user, 23 * TTL_STEP)).toBe(23 * TTL_STEP);
-		expect(resolveTtl(user, USER_MAX_TTL)).toBe(USER_MAX_TTL);
+	it('maps a slider position to its lifetime', () => {
+		expect(resolveTtl(user, 0)).toBe(HOUR);
+		expect(resolveTtl(user, 5)).toBe(6 * HOUR);
+		expect(resolveTtl(user, 23)).toBe(DAY);
+		expect(resolveTtl(user, 24)).toBe(2 * DAY);
+		expect(resolveTtl(user, last)).toBe(7 * DAY);
 	});
 
-	it('rounds down to a whole hour, never exceeding the request', () => {
-		expect(resolveTtl(user, 2 * TTL_STEP + 59 * 60_000)).toBe(2 * TTL_STEP);
-		expect(resolveTtl(user, USER_MAX_TTL - 1)).toBe(23 * TTL_STEP);
+	it('rounds fractional positions down', () => {
+		expect(resolveTtl(user, 23.9)).toBe(DAY);
 	});
 
-	it('clamps to between 1h and 1d', () => {
-		expect(resolveTtl(user, USER_MAX_TTL * 7)).toBe(USER_MAX_TTL);
-		expect(resolveTtl(user, 1000)).toBe(ANON_TTL);
-		expect(resolveTtl(user, 0)).toBe(ANON_TTL);
-		expect(resolveTtl(user, -5)).toBe(ANON_TTL);
+	it('clamps positions outside the list', () => {
+		expect(resolveTtl(user, -5)).toBe(HOUR);
+		expect(resolveTtl(user, last + 1)).toBe(USER_MAX_TTL);
+		expect(resolveTtl(user, DAY)).toBe(USER_MAX_TTL); // an old form posting milliseconds
 	});
 });
 
