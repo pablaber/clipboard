@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/pablaber/clipboard/compare/v0.6.0...v0.7.0) (2026-12-10)
+
+
+### Features
+
+* keep clips for up to 7 days when logged in ([#24](https://github.com/pablaber/clipboard/issues/24)) ([f907a53](https://github.com/pablaber/clipboard/commit/f907a53237067bc8110b8783253457c3583dc76c))
+
 ## [0.6.0](https://github.com/pablaber/clipboard/compare/v0.5.0...v0.6.0) (2026-11-03)
 
 
