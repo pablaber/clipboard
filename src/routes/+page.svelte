@@ -62,8 +62,10 @@
 		modKey = /mac|iphone|ipad/i.test(platform) ? '⌘' : 'Ctrl';
 	});
 
-	// Chosen lifetime in ms. Kept across saves, so several clips in a row get the same one.
-	let ttl = $state(untrack(() => data.ttl.default));
+	// The slider picks a position in data.ttl.choices (hours up to a day, then days), not ms, so the
+	// steps can change size. Kept across saves, so several clips in a row get the same lifetime.
+	let choice = $state(untrack(() => data.ttl.default));
+	const ttl = $derived(data.ttl.choices[choice]);
 
 	// The "until 3:44 PM" hint uses the browser's clock and time zone, so it only renders after
 	// mount. Tick so it stays right while the page is open.
@@ -114,17 +116,19 @@
 			</p>
 			<input
 				id="ttl"
-				name="ttl"
+				name="keep"
 				type="range"
-				min={data.ttl.min}
-				max={data.ttl.max}
-				step={data.ttl.step}
-				bind:value={ttl}
-				defaultValue={ttl}
+				min={0}
+				max={data.ttl.choices.length - 1}
+				step={1}
+				bind:value={choice}
+				defaultValue={choice}
 				aria-valuetext={durationText(ttl)}
 			/>
 			<p class="range-ends muted" aria-hidden="true">
-				<span>{durationText(data.ttl.min)}</span><span>{durationText(data.ttl.max)}</span>
+				<span>{durationText(data.ttl.choices[0])}</span><span
+					>{durationText(data.ttl.choices[data.ttl.choices.length - 1])}</span
+				>
 			</p>
 		</div>
 	{/if}

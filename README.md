@@ -1,7 +1,7 @@
 # Online Clipboard
 
 Paste text on one machine, get an 8-digit code, type the code on another machine to get the text back.
-Clips expire after 1 hour (up to 1 day when logged in with an emailed code).
+Clips expire after 1 hour (up to 7 days when logged in with an emailed code).
 
 SvelteKit 2 + Svelte 5, deployed to Cloudflare Workers (static assets), with Supabase for Postgres and Auth.
 See [docs/design.md](docs/design.md) for the design and plan.

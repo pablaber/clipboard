@@ -1,11 +1,10 @@
 import { fail } from '@sveltejs/kit';
 import { normalizeCode } from '$lib/code';
 import {
-	ANON_TTL,
 	ClipLimitError,
 	ClipValidationError,
-	TTL_STEP,
-	USER_MAX_TTL,
+	TTL_CHOICES,
+	USER_DEFAULT_TTL,
 	createClip,
 	deleteClip,
 	listClips,
@@ -14,8 +13,9 @@ import {
 import { limit } from '$lib/server/ratelimit';
 import type { Actions, PageServerLoad } from './$types';
 
-// Passed to the page so it never hard-codes the TTL values.
-const ttl = { min: ANON_TTL, max: USER_MAX_TTL, step: TTL_STEP, default: USER_MAX_TTL };
+// Passed to the page so it never hard-codes the TTL values. The slider's value is a position in
+// choices; default is the position of USER_DEFAULT_TTL.
+const ttl = { choices: TTL_CHOICES, default: TTL_CHOICES.indexOf(USER_DEFAULT_TTL) };
 
 export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	if (!locals.user) return { clips: [], ttl };
@@ -30,15 +30,17 @@ export const actions: Actions = {
 		const data = await event.request.formData();
 		const content = data.get('content');
 		const text = typeof content === 'string' ? content : '';
-		const ttlField = data.get('ttl');
-		const ttlFromForm =
-			typeof ttlField === 'string' && ttlField !== '' ? Number(ttlField) : undefined;
+		// "keep" is a position in TTL_CHOICES. It replaced "ttl" (milliseconds), so a page left open
+		// from before still posts "ttl", which is ignored and gets the default.
+		const keepField = data.get('keep');
+		const keepFromForm =
+			typeof keepField === 'string' && keepField !== '' ? Number(keepField) : undefined;
 
 		try {
 			const { code, expiresAt } = await createClip({
 				content: text,
 				userId: event.locals.user?.id ?? null,
-				ttlMs: resolveTtl(event.locals.user, ttlFromForm),
+				ttlMs: resolveTtl(event.locals.user, keepFromForm),
 				clientIp: event.getClientAddress()
 			});
 			return { code, expiresAt };
